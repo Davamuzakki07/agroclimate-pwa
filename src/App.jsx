@@ -3,7 +3,7 @@ import {
   LayoutDashboard, Activity, History, Settings, Sprout, Thermometer, Droplets,
   Wifi, WifiOff, TrendingUp, TrendingDown, Menu, Clock, RefreshCw, Cloud,
   AlertTriangle, CheckCircle2, XCircle, ChevronRight, X, Download, CalendarDays,
-  BarChart3, CloudRain, Database, Gauge
+  BarChart3, CloudRain, Database, Gauge, Layers
 } from "lucide-react";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip
@@ -36,6 +36,7 @@ const MENUS = [
   { name: "Klasifikasi Iklim", icon: Cloud },
   { name: "Kesesuaian Tanaman", icon: Sprout },
   { name: "Pertimbangan Waktu Tanam", icon: CalendarDays },
+  { name: "Piramida DIKW", icon: Layers },
   { name: "Riwayat Data", icon: History },
   { name: "Pengaturan", icon: Settings },
 ];
@@ -188,6 +189,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [sensorError, setSensorError] = useState("");
   const [range, setRange] = useState(60);
+  const [dikw, setDikw] = useState("Data");
   const [sensorData, setSensorData] = useState({ temperature: null, humidity: null, status: "connecting", timestamp: null });
   const [chartData, setChartData] = useState(readHistory);
 
@@ -299,6 +301,55 @@ export default function App() {
     </InfoCard>
   );
 
+  // ===== Piramida DIKW: tiap lapisan diisi dari data yang sudah ada =====
+  const sesuaiSim = simEval.filter((e) => e.color === "green").map((e) => e.crop.name);
+  const sesuaiLive = liveEval.filter((e) => e.color === "green").map((e) => e.crop.name);
+  const periodeKini = simEval.filter((e) => inMonths(currentMonth, e.crop.m));
+  const list = (a) => (a.length ? a.join(", ") : "Tidak ada");
+  const SHAPES = [
+    { key: "Wisdom", label: "Wisdom", y: 66, pts: "200,10 245,85 155,85" },
+    { key: "Knowledge", label: "Knowledge", y: 128, pts: "155,85 245,85 290,160 110,160" },
+    { key: "Information", label: "Information", y: 203, pts: "110,160 290,160 335,235 65,235" },
+    { key: "Data", label: "Data", y: 278, pts: "65,235 335,235 380,310 20,310" },
+  ];
+  const DIKW = {
+    Data: {
+      title: "Data", sub: "Fakta mentah hasil pengukuran", tag: "Data sensor nyata", real: true, color: "#cfe9d7", ink: "#1f4d33", page: "Riwayat Data",
+      desc: "Angka suhu dan kelembapan apa adanya dari sensor DHT22, belum diberi arti.",
+      rows: [["Suhu terkini", fmt(temperature, "°C")], ["Kelembapan terkini", fmt(humidity, "%")], ["Waktu pengukuran", lastUpdate], ["Jumlah data tersimpan", `${chartData.length} titik`]],
+      next: "Data ini diolah menjadi statistik pada lapisan Information.",
+    },
+    Information: {
+      title: "Information (Informasi)", sub: "Data yang diolah dan diberi konteks", tag: "Olahan data sensor nyata", real: true, color: "#9fd5b3", ink: "#17402a", page: "Analisis Mikroklimat",
+      desc: `Statistik dari ${recentData.length} data terakhir dan kondisi yang dapat dibaca.`,
+      rows: [["Rata-rata suhu", fmt(stats.tAvg, "°C")], ["Rentang suhu", `${fmt(stats.tMin)} – ${fmt(stats.tMax, "°C")}`], ["Rata-rata kelembapan", fmt(stats.hAvg, "%")], ["Rentang kelembapan", `${fmt(stats.hMin)} – ${fmt(stats.hMax, "%")}`], ["Kondisi suhu", tempCondition(temperature)], ["Kondisi kelembapan", humCondition(humidity)]],
+      next: "Statistik ini dibandingkan dengan pola iklim dan kebutuhan tanaman pada lapisan Knowledge.",
+    },
+    Knowledge: {
+      title: "Knowledge (Pengetahuan)", sub: "Informasi yang dihubungkan dengan pola dan aturan", tag: "Sensor nyata + data simulasi", real: false, color: "#5fb785", ink: "#0f3220", page: "Kesesuaian Tanaman",
+      desc: "Informasi dicocokkan dengan klasifikasi iklim dan rentang kebutuhan tanaman.",
+      rows: [["Schmidt-Ferguson (simulasi)", `Tipe ${sf.type} · ${sf.label}`], ["Köppen (simulasi)", `Kelompok ${koppenGroup}`], ["Tanaman sesuai (simulasi)", list(sesuaiSim)], ["Cocok dengan sensor saat ini", temperature == null ? "--" : list(sesuaiLive)]],
+      next: "Pengetahuan ini dipakai untuk mempertimbangkan keputusan pada lapisan Wisdom.",
+    },
+    Wisdom: {
+      title: "Wisdom (Kebijaksanaan)", sub: "Pertimbangan keputusan berdasarkan pengetahuan", tag: "Data simulasi (contoh)", real: false, color: "#2f7d52", ink: "#ffffff", page: "Pertimbangan Waktu Tanam",
+      desc: "Pertimbangan kapan dan apa yang ditanam, dengan memperhatikan keterbatasan data.",
+      rows: [["Bulan berjalan", MONTHS[currentMonth - 1]], ["Periode tanam simulasi bulan ini", list(periodeKini.map((e) => e.crop.name))], ["Sesuai dan dalam periode", list(periodeKini.filter((e) => e.color === "green").map((e) => e.crop.name))], ["Status", "Contoh, bukan rekomendasi resmi"]],
+      next: "Keputusan nyata tetap membutuhkan data cuaca, curah hujan, kondisi tanah, dan kalender musim yang valid.",
+    },
+  };
+
+  const pyramid = (
+    <svg viewBox="0 0 400 320" width="100%" role="img" aria-label="Piramida DIKW" style={{ display: "block", maxWidth: 440, height: "auto", margin: "6px auto 12px" }}>
+      {SHAPES.map((sh) => (
+        <g key={sh.key} className="ac-layer" role="button" tabIndex={0} onClick={() => setDikw(sh.key)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setDikw(sh.key)}>
+          <polygon points={sh.pts} fill={DIKW[sh.key].color} stroke={dikw === sh.key ? "#20372a" : "#ffffff"} strokeWidth={dikw === sh.key ? 3 : 2} strokeLinejoin="round" />
+          <text x="200" y={sh.y} textAnchor="middle" fill={DIKW[sh.key].ink} fontSize="14" fontWeight="700">{sh.label}</text>
+        </g>
+      ))}
+    </svg>
+  );
+
   /* --- Halaman --- */
   const pages = {
     Dashboard: () => (
@@ -335,6 +386,10 @@ export default function App() {
             <Rows items={[["Perangkat", "ESP32"], ["Sensor", "DHT22 (GPIO 4)"], ["Platform IoT", "Blynk"], ["Interval pembaruan", "5 detik"], ["Data terakhir", lastUpdate]]} />
           </InfoCard>
         </div>
+        <InfoCard title="Piramida DIKW" subtitle="Dari data sensor menjadi pertimbangan keputusan" icon={Layers}>
+          {pyramid}
+          <button className="ac-btn wide" onClick={() => go("Piramida DIKW")}>Lihat detail piramida</button>
+        </InfoCard>
       </>
     ),
 
@@ -474,6 +529,21 @@ export default function App() {
             </table>
           </div>
         </InfoCard>
+        <InfoCard title="Cara Membaca Kalender" subtitle="Keterangan warna dan istilah" icon={CalendarDays}>
+          <div className="ac-legend">
+            <span><i className="ac-sw on" />Hijau: periode tanam simulasi</span>
+            <span><i className="ac-sw" />Abu-abu: di luar periode</span>
+            <span><i className="ac-sw now" />Bingkai oranye: bulan berjalan ({MONTHS[currentMonth - 1]})</span>
+          </div>
+          <Rows items={[
+            ["Baris", "Satu baris untuk satu tanaman"],
+            ["Kolom", "Bulan Januari sampai Desember"],
+            ["Padi (Nov–Feb)", "Periode melewati pergantian tahun: Nov, Des, Jan, Feb"],
+            ["Bulan ini", periodeKini.length ? `Periode tanam simulasi: ${list(periodeKini.map((e) => e.crop.name))}` : "Tidak ada tanaman dalam periode"],
+            ["Dasar periode", "Contoh musim (awal hujan, peralihan, relatif kering), bukan data resmi"],
+          ]} />
+          <Note>Kalender ini ilustrasi. Penentuan jadwal tanam sebenarnya perlu prakiraan musim dari sumber klimatologi resmi, curah hujan, dan kondisi tanah.</Note>
+        </InfoCard>
         <InfoCard title="Contoh Periode Tanam" subtitle="Per komoditas" icon={Sprout}>
           <div className="ac-grid2">
             {simEval.map(({ crop, status, color }) => (
@@ -493,6 +563,34 @@ export default function App() {
         <Note>Periode pada halaman ini adalah contoh dan bukan rekomendasi resmi. Penentuan waktu tanam membutuhkan data cuaca, curah hujan, kondisi tanah, jenis komoditas, dan kalender musim.</Note>
       </>
     ),
+
+    "Piramida DIKW": () => {
+      const cur = DIKW[dikw];
+      return (
+        <>
+          <PageHeading eyebrow="DATA · INFORMATION · KNOWLEDGE · WISDOM" title="Piramida DIKW" description="Alur dari data sensor mentah menjadi informasi, pengetahuan, dan pertimbangan keputusan tanam." />
+          <div className="ac-grid2">
+            <section className="ac-card">
+              <div className="ac-head"><div><h3>Piramida DIKW AgroClimate</h3><p>Klik lapisan untuk melihat isinya</p></div><Layers size={21} color="#3d865c" /></div>
+              {pyramid}
+              <div className="ac-row" style={{ justifyContent: "center" }}><Badge color="green">Data sensor nyata</Badge><Badge color="yellow">Mengandung simulasi</Badge></div>
+            </section>
+            <InfoCard title={cur.title} subtitle={cur.sub} icon={Layers}>
+              <div className="ac-row" style={{ marginBottom: 10 }}><Badge color={cur.real ? "green" : "yellow"}>{cur.tag}</Badge></div>
+              <p className="ac-dikw-desc">{cur.desc}</p>
+              <Rows items={cur.rows} />
+              <Note>{cur.next}</Note>
+              <button className="ac-btn wide" onClick={() => go(cur.page)}>Buka halaman {cur.page}</button>
+            </InfoCard>
+          </div>
+          <InfoCard title="Alur dari Data ke Keputusan" subtitle="Dari bawah ke atas piramida" icon={Gauge}>
+            {Object.values(DIKW).map((l, i) => (
+              <div className="ac-step" key={l.title}><b>{i + 1}</b><div><strong>{l.title}</strong><p>{l.desc}</p></div></div>
+            ))}
+          </InfoCard>
+        </>
+      );
+    },
 
     "Riwayat Data": () => (
       <>
@@ -670,6 +768,11 @@ const styles = `
 .ac-spin{animation:ac-spin 1s linear infinite}@keyframes ac-spin{to{transform:rotate(360deg)}}
 .ac-error{display:flex;align-items:center;gap:8px;padding:11px 13px;margin-bottom:16px;border-radius:9px;background:#fff0f0;border:1px solid #f0d2d2;color:#b83d3d;font-size:13px}
 .ac-footer{display:flex;justify-content:space-between;gap:10px;padding:12px 0 18px;color:#8a958d;font-size:11px;flex-wrap:wrap}
+.ac-pyramid{width:100%;max-width:440px;display:block;margin:6px auto 12px}
+.ac-layer{cursor:pointer}.ac-layer:hover polygon{filter:brightness(.94)}.ac-layer:focus{outline:none}.ac-layer:focus-visible polygon{stroke:#d9852e}
+.ac-legend{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 8px;font-size:12px;color:#5f6f64}.ac-legend span{display:flex;align-items:center;gap:6px}
+.ac-sw{width:16px;height:16px;border-radius:4px;background:#f1f4f1;display:inline-block}.ac-sw.on{background:#6bbf8a}.ac-sw.now{outline:2px solid #d9852e;outline-offset:-1px}
+.ac-dikw-desc{font-size:13px;color:#6f7e73;line-height:1.6;margin:0 0 6px}
 .ac-menu,.ac-close,.ac-overlay{display:none}
 @media(max-width:1150px){.ac-grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.ac-crops{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:850px){
