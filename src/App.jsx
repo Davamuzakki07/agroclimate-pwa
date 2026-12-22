@@ -8,17 +8,12 @@ import {
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip
 } from "recharts";
+import { useIklim } from "./iklim";
 
 const STORAGE_KEY = "agroclimate-history";
 const MAX_POINTS = 300;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
-/* ===== DATA SIMULASI (contoh ilustrasi, bukan data penelitian) ===== */
-const SIM = {
-  location: "Serang, Banten", period: "2020–2025",
-  temperature: 26.8, humidity: 78, rainfall: 2150,
-  wetMonths: 7, humidMonths: 2, dryMonths: 3,
-};
 
 // t = suhu (°C), h = kelembapan (%), r = curah hujan (mm/tahun), m = [bulan mulai, bulan akhir]
 const CROPS = [
@@ -163,20 +158,7 @@ const Note = ({ children }) => (
 );
 
 const SimulationNotice = () => (
-  <>
-    <div className="ac-sim">
-      <AlertTriangle size={20} />
-      <div>
-        <strong>DATA SIMULASI / CONTOH ILUSTRASI</strong>
-        <p>Data pada halaman ini adalah contoh untuk menampilkan fungsi sistem. Data belum berasal dari pengukuran lapangan atau sumber klimatologi terverifikasi, sehingga belum dapat dijadikan dasar rekomendasi budidaya.</p>
-      </div>
-    </div>
-    <div className="ac-grid3">
-      {[["Lokasi simulasi", SIM.location], ["Periode data contoh", SIM.period], ["Status data", "Data ilustrasi"]].map(([k, v]) => (
-        <div className="ac-card ac-tight" key={k}><span className="ac-muted ac-sm">{k}</span><strong>{v}</strong></div>
-      ))}
-    </div>
-  </>
+  <Note>Sumber iklim: <a href="https://open-meteo.com" target="_blank" rel="noreferrer">Open-Meteo</a>, Kota Serang 2020–2025 (data reanalisis model cuaca, bukan pengukuran stasiun). Rentang kebutuhan tanaman dan kalender tanam masih contoh.</Note>
 );
 
 const Badge = ({ color, children }) => <span className={`ac-badge ${color}`}>{children}</span>;
@@ -184,6 +166,7 @@ const Check = ({ ok }) => ok == null ? <span>--</span> : ok ? <CheckCircle2 size
 
 /* ===== APLIKASI ===== */
 export default function App() {
+  const SIM = useIklim();
   const [activeMenu, setActiveMenu] = useState("Dashboard");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -245,7 +228,7 @@ export default function App() {
   const lastUpdate = sensorData.timestamp ? formatTime(sensorData.timestamp) : "--:--:--";
   const currentMonth = new Date().getMonth() + 1;
 
-  const simEval = useMemo(() => CROPS.map((c) => ({ crop: c, ...evaluateCrop(c, { t: SIM.temperature, h: SIM.humidity, r: SIM.rainfall }) })), []);
+  const simEval = useMemo(() => CROPS.map((c) => ({ crop: c, ...evaluateCrop(c, { t: SIM.temperature, h: SIM.humidity, r: SIM.rainfall }) })), [SIM]);
   const liveEval = useMemo(() => CROPS.map((c) => ({ crop: c, ...evaluateCrop(c, { t: temperature, h: humidity, r: null }) })), [temperature, humidity]);
   const sf = schmidtFerguson(SIM.dryMonths, SIM.wetMonths);
   const koppenGroup = SIM.temperature >= 18 ? "A (Tropis)" : "Bukan kelompok A";
@@ -326,15 +309,15 @@ export default function App() {
       next: "Statistik ini dibandingkan dengan pola iklim dan kebutuhan tanaman pada lapisan Knowledge.",
     },
     Knowledge: {
-      title: "Knowledge (Pengetahuan)", sub: "Informasi yang dihubungkan dengan pola dan aturan", tag: "Sensor nyata + data simulasi", real: false, color: "#5fb785", ink: "#0f3220", page: "Kesesuaian Tanaman",
+      title: "Knowledge (Pengetahuan)", sub: "Informasi yang dihubungkan dengan pola dan aturan", tag: "Sensor nyata + data iklim", real: false, color: "#5fb785", ink: "#0f3220", page: "Kesesuaian Tanaman",
       desc: "Informasi dicocokkan dengan klasifikasi iklim dan rentang kebutuhan tanaman.",
-      rows: [["Schmidt-Ferguson (simulasi)", `Tipe ${sf.type} · ${sf.label}`], ["Köppen (simulasi)", `Kelompok ${koppenGroup}`], ["Tanaman sesuai (simulasi)", list(sesuaiSim)], ["Cocok dengan sensor saat ini", temperature == null ? "--" : list(sesuaiLive)]],
+      rows: [["Schmidt-Ferguson (2020–2025)", `Tipe ${sf.type} · ${sf.label}`], ["Köppen (2020–2025)", `Kelompok ${koppenGroup}`], ["Tanaman sesuai (2020–2025)", list(sesuaiSim)], ["Cocok dengan sensor saat ini", temperature == null ? "--" : list(sesuaiLive)]],
       next: "Pengetahuan ini dipakai untuk mempertimbangkan keputusan pada lapisan Wisdom.",
     },
     Wisdom: {
-      title: "Wisdom (Kebijaksanaan)", sub: "Pertimbangan keputusan berdasarkan pengetahuan", tag: "Data simulasi (contoh)", real: false, color: "#2f7d52", ink: "#ffffff", page: "Pertimbangan Waktu Tanam",
+      title: "Wisdom (Kebijaksanaan)", sub: "Pertimbangan keputusan berdasarkan pengetahuan", tag: "Data iklim + kalender contoh", real: false, color: "#2f7d52", ink: "#ffffff", page: "Pertimbangan Waktu Tanam",
       desc: "Pertimbangan kapan dan apa yang ditanam, dengan memperhatikan keterbatasan data.",
-      rows: [["Bulan berjalan", MONTHS[currentMonth - 1]], ["Periode tanam simulasi bulan ini", list(periodeKini.map((e) => e.crop.name))], ["Sesuai dan dalam periode", list(periodeKini.filter((e) => e.color === "green").map((e) => e.crop.name))], ["Status", "Contoh, bukan rekomendasi resmi"]],
+      rows: [["Bulan berjalan", MONTHS[currentMonth - 1]], ["periode tanam contoh bulan ini", list(periodeKini.map((e) => e.crop.name))], ["Sesuai dan dalam periode", list(periodeKini.filter((e) => e.color === "green").map((e) => e.crop.name))], ["Status", "Contoh, bukan rekomendasi resmi"]],
       next: "Keputusan nyata tetap membutuhkan data cuaca, curah hujan, kondisi tanah, dan kalender musim yang valid.",
     },
   };
@@ -427,29 +410,29 @@ export default function App() {
 
     "Klasifikasi Iklim": () => (
       <>
-        <PageHeading eyebrow="CLIMATE CLASSIFICATION" title="Klasifikasi Iklim" description="Contoh klasifikasi iklim yang dihitung dari data simulasi." />
+        <PageHeading eyebrow="CLIMATE CLASSIFICATION" title="Klasifikasi Iklim" description="Contoh klasifikasi iklim yang dihitung dari data iklim." />
         <SimulationNotice />
         <section className="ac-grid4">
-          <StatCard title="Suhu Rata-rata" value={SIM.temperature} unit="°C" icon={Thermometer} color="#d9852e" background="#fff0df" subtitle="Nilai simulasi" />
-          <StatCard title="Kelembapan" value={SIM.humidity} unit="%" icon={Droplets} color="#258bc9" background="#e5f3fc" subtitle="Nilai simulasi" />
-          <StatCard title="Curah Hujan" value={SIM.rainfall} unit="mm/tahun" icon={CloudRain} color="#438ac0" background="#e5f3fc" subtitle="Nilai simulasi" />
-          <StatCard title="Bulan Basah" value={SIM.wetMonths} unit="bulan" icon={CalendarDays} color="#36815a" background="#e5f4e9" subtitle="Data ilustrasi" />
+          <StatCard title="Suhu Rata-rata" value={SIM.temperature} unit="°C" icon={Thermometer} color="#d9852e" background="#fff0df" subtitle="Open-Meteo 2020–2025" />
+          <StatCard title="Kelembapan" value={SIM.humidity} unit="%" icon={Droplets} color="#258bc9" background="#e5f3fc" subtitle="Open-Meteo 2020–2025" />
+          <StatCard title="Curah Hujan" value={SIM.rainfall} unit="mm/tahun" icon={CloudRain} color="#438ac0" background="#e5f3fc" subtitle="Open-Meteo 2020–2025" />
+          <StatCard title="Bulan Basah" value={SIM.wetMonths} unit="bulan" icon={CalendarDays} color="#36815a" background="#e5f4e9" subtitle="Open-Meteo 2020–2025" />
         </section>
         <div className="ac-banner">
           <CloudRain size={28} />
           <div>
-            <h3>Hasil Simulasi: Schmidt-Ferguson Tipe {sf.type} ({sf.label})</h3>
-            <p>Q = bulan kering ÷ bulan basah = {SIM.dryMonths} ÷ {SIM.wetMonths} = {sf.q.toFixed(2)}. Suhu rata-rata {SIM.temperature} °C (≥ 18 °C) menempatkan data contoh pada kelompok Köppen {koppenGroup}. Ini ilustrasi, bukan klasifikasi wilayah sebenarnya.</p>
+            <h3>Hasil: Schmidt-Ferguson Tipe {sf.type} ({sf.label})</h3>
+            <p>Q = bulan kering ÷ bulan basah = {SIM.dryMonths} ÷ {SIM.wetMonths} = {sf.q.toFixed(2)}. Suhu rata-rata {SIM.temperature} °C (≥ 18 °C) menempatkan data ini pada kelompok Köppen {koppenGroup}. Dihitung dari data model cuaca.</p>
           </div>
         </div>
         <div className="ac-grid2">
-          <InfoCard title="Contoh Data Iklim" subtitle="Parameter simulasi" icon={Database}>
+          <InfoCard title="Data Iklim" subtitle="Parameter iklim" icon={Database}>
             <Rows items={[["Lokasi", SIM.location], ["Periode", SIM.period], ["Suhu rata-rata", `${SIM.temperature} °C`], ["Curah hujan", `${SIM.rainfall} mm/tahun`], ["Bulan basah", `${SIM.wetMonths} bulan`], ["Bulan lembap", `${SIM.humidMonths} bulan`], ["Bulan kering", `${SIM.dryMonths} bulan`], ["Total bulan", `${SIM.wetMonths + SIM.humidMonths + SIM.dryMonths} bulan`]]} />
           </InfoCard>
-          <InfoCard title="Hasil per Metode" subtitle="Dihitung dari data simulasi yang tersedia" icon={Cloud}>
+          <InfoCard title="Hasil per Metode" subtitle="Dihitung dari data iklim yang tersedia" icon={Cloud}>
             <div className="ac-method"><strong>Köppen</strong><p>Suhu rata-rata ≥ 18 °C → kelompok A (tropis). Subtipe (Af/Am/Aw) butuh curah hujan tiap bulan.</p><Badge color="yellow">Kelompok {koppenGroup}</Badge></div>
-            <div className="ac-method"><strong>Schmidt-Ferguson</strong><p>Q = {sf.q.toFixed(2)} (batas tipe C: 0,333–0,600), memakai jumlah bulan kering dan basah.</p><Badge color="green">Tipe {sf.type} · {sf.label}</Badge></div>
-            <div className="ac-method"><strong>Oldeman</strong><p>Butuh bulan basah <em>berturut-turut</em>. Data contoh hanya berisi jumlah total ({SIM.wetMonths} bulan), jadi zona belum dapat ditentukan.</p><Badge color="yellow">Butuh data bulanan</Badge></div>
+            <div className="ac-method"><strong>Schmidt-Ferguson</strong><p>Q = {sf.q.toFixed(2)} (batas tipe A: Q &lt; 0,143), memakai jumlah bulan kering dan basah.</p><Badge color="green">Tipe {sf.type} · {sf.label}</Badge></div>
+            <div className="ac-method"><strong>Oldeman</strong><p>Bulan basah (≥ 200 mm) berturut-turut: {SIM.oldeman?.bulanBasah ?? "--"} bulan.</p><Badge color="green">Zona {SIM.oldeman?.zona ?? "--"}</Badge></div>
           </InfoCard>
         </div>
         <InfoCard title="Data yang Diperlukan untuk Klasifikasi Aktual" subtitle="Kebutuhan pengembangan sistem" icon={Gauge}>
@@ -462,14 +445,14 @@ export default function App() {
 
     "Kesesuaian Tanaman": () => (
       <>
-        <PageHeading eyebrow="CROP CLIMATE SUITABILITY" title="Kesesuaian Tanaman" description="Evaluasi dihitung dengan membandingkan data simulasi dengan rentang kebutuhan tiap tanaman." />
+        <PageHeading eyebrow="CROP CLIMATE SUITABILITY" title="Kesesuaian Tanaman" description="Evaluasi dihitung dengan membandingkan data iklim dengan rentang kebutuhan tiap tanaman." />
         <SimulationNotice />
         <section className="ac-grid3">
-          <StatCard title="Suhu Simulasi" value={SIM.temperature} unit="°C" icon={Thermometer} color="#d9852e" background="#fff0df" subtitle="Data ilustrasi" />
-          <StatCard title="Kelembapan Simulasi" value={SIM.humidity} unit="%" icon={Droplets} color="#258bc9" background="#e5f3fc" subtitle="Data ilustrasi" />
-          <StatCard title="Curah Hujan Simulasi" value={SIM.rainfall} unit="mm/tahun" icon={CloudRain} color="#438ac0" background="#e5f3fc" subtitle="Data ilustrasi" />
+          <StatCard title="Suhu Rata-rata" value={SIM.temperature} unit="°C" icon={Thermometer} color="#d9852e" background="#fff0df" subtitle="Open-Meteo 2020–2025" />
+          <StatCard title="Kelembapan Rata-rata" value={SIM.humidity} unit="%" icon={Droplets} color="#258bc9" background="#e5f3fc" subtitle="Open-Meteo 2020–2025" />
+          <StatCard title="Curah Hujan Rata-rata" value={SIM.rainfall} unit="mm/tahun" icon={CloudRain} color="#438ac0" background="#e5f3fc" subtitle="Open-Meteo 2020–2025" />
         </section>
-        <InfoCard title="Komoditas Pertanian" subtitle="Hasil evaluasi simulasi" icon={Sprout}>
+        <InfoCard title="Komoditas Pertanian" subtitle="Hasil evaluasi data iklim" icon={Sprout}>
           <div className="ac-crops">
             {simEval.map(({ crop, ok, total, status, color }) => (
               <div className="ac-crop" key={crop.name}>
@@ -482,7 +465,7 @@ export default function App() {
             ))}
           </div>
         </InfoCard>
-        <InfoCard title="Tabel Evaluasi Kesesuaian" subtitle="✓ = nilai simulasi berada dalam rentang kebutuhan tanaman" icon={BarChart3}>
+        <InfoCard title="Tabel Evaluasi Kesesuaian" subtitle="✓ = nilai data iklim berada dalam rentang kebutuhan tanaman" icon={BarChart3}>
           <div className="ac-table-wrap">
             <table className="ac-table">
               <thead><tr><th>Tanaman</th><th>Suhu ({SIM.temperature} °C)</th><th>Kelembapan ({SIM.humidity}%)</th><th>Curah hujan ({SIM.rainfall} mm)</th><th>Hasil</th></tr></thead>
@@ -512,9 +495,9 @@ export default function App() {
 
     "Pertimbangan Waktu Tanam": () => (
       <>
-        <PageHeading eyebrow="PLANTING TIME CONSIDERATION" title="Pertimbangan Waktu Tanam" description="Contoh kalender tanam yang dikaitkan dengan hasil kesesuaian simulasi." />
+        <PageHeading eyebrow="PLANTING TIME CONSIDERATION" title="Pertimbangan Waktu Tanam" description="Contoh kalender tanam yang dikaitkan dengan hasil kesesuaian data iklim." />
         <SimulationNotice />
-        <InfoCard title="Kalender Tanam Simulasi" subtitle={`Bulan berjalan: ${MONTHS[currentMonth - 1]} (kolom bertanda)`} icon={CalendarDays}>
+        <InfoCard title="Kalender Tanam (Contoh)" subtitle={`Bulan berjalan: ${MONTHS[currentMonth - 1]} (kolom bertanda)`} icon={CalendarDays}>
           <div className="ac-table-wrap">
             <table className="ac-cal">
               <thead><tr><th>Tanaman</th>{MONTHS.map((m, i) => <th key={m} className={i + 1 === currentMonth ? "now" : ""}>{m}</th>)}</tr></thead>
@@ -531,7 +514,7 @@ export default function App() {
         </InfoCard>
         <InfoCard title="Cara Membaca Kalender" subtitle="Keterangan warna dan istilah" icon={CalendarDays}>
           <div className="ac-legend">
-            <span><i className="ac-sw on" />Hijau: periode tanam simulasi</span>
+            <span><i className="ac-sw on" />Hijau: periode tanam contoh</span>
             <span><i className="ac-sw" />Abu-abu: di luar periode</span>
             <span><i className="ac-sw now" />Bingkai oranye: bulan berjalan ({MONTHS[currentMonth - 1]})</span>
           </div>
@@ -539,7 +522,7 @@ export default function App() {
             ["Baris", "Satu baris untuk satu tanaman"],
             ["Kolom", "Bulan Januari sampai Desember"],
             ["Padi (Nov–Feb)", "Periode melewati pergantian tahun: Nov, Des, Jan, Feb"],
-            ["Bulan ini", periodeKini.length ? `Periode tanam simulasi: ${list(periodeKini.map((e) => e.crop.name))}` : "Tidak ada tanaman dalam periode"],
+            ["Bulan ini", periodeKini.length ? `periode tanam contoh: ${list(periodeKini.map((e) => e.crop.name))}` : "Tidak ada tanaman dalam periode"],
             ["Dasar periode", "Contoh musim (awal hujan, peralihan, relatif kering), bukan data resmi"],
           ]} />
           <Note>Kalender ini ilustrasi. Penentuan jadwal tanam sebenarnya perlu prakiraan musim dari sumber klimatologi resmi, curah hujan, dan kondisi tanah.</Note>
@@ -550,7 +533,7 @@ export default function App() {
               <div className="ac-crop left" key={crop.name}>
                 <div className="ac-row"><span style={{ fontSize: 24 }}>{crop.icon}</span><div><strong>{crop.name}</strong><div className="ac-muted ac-sm">{crop.season}</div></div></div>
                 <div className="ac-period">{monthLabel(crop.m)}</div>
-                <div className="ac-row"><Badge color={color}>{status} (simulasi)</Badge>{inMonths(currentMonth, crop.m) && <Badge color="green">Dalam periode saat ini</Badge>}</div>
+                <div className="ac-row"><Badge color={color}>{status} (2020–2025)</Badge>{inMonths(currentMonth, crop.m) && <Badge color="green">Dalam periode saat ini</Badge>}</div>
               </div>
             ))}
           </div>
@@ -573,13 +556,13 @@ export default function App() {
             <section className="ac-card">
               <div className="ac-head"><div><h3>Piramida DIKW AgroClimate</h3><p>Klik lapisan untuk melihat isinya</p></div><Layers size={21} color="#3d865c" /></div>
               {pyramid}
-              <div className="ac-row" style={{ justifyContent: "center" }}><Badge color="green">Data sensor nyata</Badge><Badge color="yellow">Mengandung simulasi</Badge></div>
+              <div className="ac-row" style={{ justifyContent: "center" }}><Badge color="green">Data sensor nyata</Badge><Badge color="yellow">Model iklim / contoh</Badge></div>
             </section>
             <InfoCard title={cur.title} subtitle={cur.sub} icon={Layers}>
               <div className="ac-row" style={{ marginBottom: 10 }}><Badge color={cur.real ? "green" : "yellow"}>{cur.tag}</Badge></div>
               <p className="ac-dikw-desc">{cur.desc}</p>
               <Rows items={cur.rows} />
-              <Note>{cur.next}</Note>
+              {dikw !== "Wisdom" && <Note>{cur.next}</Note>}
               <button className="ac-btn wide" onClick={() => go(cur.page)}>Buka halaman {cur.page}</button>
             </InfoCard>
           </div>
@@ -639,8 +622,8 @@ export default function App() {
             </button>
           </InfoCard>
         </div>
-        <InfoCard title="Sumber Data Aplikasi" subtitle="Pembeda data nyata dan simulasi" icon={Database}>
-          <Rows items={[["Dashboard, Monitoring, Analisis, Riwayat", "Data sensor nyata (/api/sensor)"], ["Klasifikasi, Kesesuaian, Waktu Tanam", "Data simulasi/ilustrasi"], ["Nama sistem", "AgroClimate (PWA)"]]} />
+        <InfoCard title="Sumber Data Aplikasi" subtitle="Pembeda data nyata dan data iklim" icon={Database}>
+          <Rows items={[["Dashboard, Monitoring, Analisis, Riwayat", "Data sensor nyata (/api/sensor)"], ["Klasifikasi, Kesesuaian, Waktu Tanam", "Open-Meteo (reanalisis)"], ["Nama sistem", "AgroClimate (PWA)"]]} />
         </InfoCard>
       </>
     ),
@@ -680,6 +663,7 @@ export default function App() {
         </header>
         <div className="ac-content">
           {sensorError && <div className="ac-error"><WifiOff size={17} /><span>{sensorError}</span></div>}
+          {!SIM.siap && ["Klasifikasi Iklim", "Kesesuaian Tanaman", "Pertimbangan Waktu Tanam", "Piramida DIKW"].includes(activeMenu) && <Note>{SIM.error ? "Gagal mengambil data iklim: " + SIM.error : "Memuat data iklim..."}</Note>}
           {(pages[activeMenu] || pages.Dashboard)()}
           <footer className="ac-footer"><span>AgroClimate · Microclimate Monitoring System</span><span>ESP32 · DHT22 · Blynk IoT · PWA</span></footer>
         </div>
