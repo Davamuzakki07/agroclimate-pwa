@@ -9,6 +9,7 @@ import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip
 } from "recharts";
 import { useIklim } from "./iklim";
+import Wisdom from "./Wisdom";
 
 const STORAGE_KEY = "agroclimate-history";
 const MAX_POINTS = 300;
@@ -333,6 +334,10 @@ export default function App() {
     </svg>
   );
 
+  const wisdom = (
+    <Wisdom crops={simEval} month={currentMonth} temperature={temperature}
+      humidity={humidity} online={online} time={lastUpdate} />
+  );
   /* --- Halaman --- */
   const pages = {
     Dashboard: () => (
@@ -358,7 +363,8 @@ export default function App() {
           </div>
           <StatCard title="Data Tersimpan" value={chartData.length} unit="data" icon={Database} color="#8263bc" background="#f0eafb" subtitle={`Maksimum ${MAX_POINTS} titik (lokal)`} />
         </section>
-        <div className="ac-title"><div><h2>Monitoring Mikroklimat</h2><p>Perubahan suhu dan kelembapan secara real-time</p></div>{rangeSelect}</div>
+        <InfoCard title="Rekomendasi Saat Ini" subtitle="Berdasarkan sensor real time" icon={Sprout}>{wisdom}</InfoCard>
+  <div className="ac-title"><div><h2>Monitoring Mikroklimat</h2><p>Perubahan suhu dan kelembapan secara real-time</p></div>{rangeSelect}</div>
         {charts()}
         <div className="ac-grid2">
           <InfoCard title="Kondisi Mikroklimat" subtitle="Ringkasan hasil pengukuran" icon={Thermometer}>
@@ -563,6 +569,7 @@ export default function App() {
               <p className="ac-dikw-desc">{cur.desc}</p>
               <Rows items={cur.rows} />
               {dikw !== "Wisdom" && <Note>{cur.next}</Note>}
+{dikw === "Wisdom" && wisdom}
               <button className="ac-btn wide" onClick={() => go(cur.page)}>Buka halaman {cur.page}</button>
             </InfoCard>
           </div>
