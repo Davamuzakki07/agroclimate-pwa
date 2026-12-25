@@ -9,6 +9,7 @@ import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip
 } from "recharts";
 import { useIklim } from "./iklim";
+  import Kalibrasi from "./Kalibrasi";
 import Wisdom from "./Wisdom";
 
 const STORAGE_KEY = "agroclimate-history";
@@ -33,6 +34,7 @@ const MENUS = [
   { name: "Kesesuaian Tanaman", icon: Sprout },
   { name: "Pertimbangan Waktu Tanam", icon: CalendarDays },
   { name: "Piramida DIKW", icon: Layers },
+  { name: "Kalibrasi Sensor", icon: Gauge },
   { name: "Riwayat Data", icon: History },
   { name: "Pengaturan", icon: Settings },
 ];
@@ -582,6 +584,7 @@ export default function App() {
       );
     },
 
+    "Kalibrasi Sensor": () => <Kalibrasi />,
     "Riwayat Data": () => (
       <>
         <PageHeading eyebrow="SENSOR DATA HISTORY" title="Riwayat Data" description="Rekaman pengamatan mikroklimat yang disimpan pada browser." />
